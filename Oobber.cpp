@@ -1,175 +1,141 @@
-#include <bit>
-#include <cmath>
-#include <cstdint>
-#include <iomanip>
-#include <ios>
+#include "Oobber.h"
+
+#include <cstring>
 #include <print>
-#include <string>
 
-const float gSqrt2s = std::sqrt(2.0f);
-
-float getMultiplicand(const std::string& argData, size_t index)
+Oobber::Oobber(int argc, char* argv[])
 {
-	uint8_t rByte = 0;
-	int8_t rIndex = -1;
-	for (size_t i = 0; i < 3; i++)
+	result = validateArgs(argc, argv);
+	if (result != 0)
+		return;
+
+	if (std::strcmp(argv[1], "h") == 0)
+		help();
+	else if (std::strcmp(argv[1], "u") == 0)
+		unpack(argv[2]);
+	else if (std::strcmp(argv[1], "p") == 0)
+		pack(argv[2]);
+}
+
+void Oobber::help()
+{
+	std::print("Oobber - unpack and pack Criterion PackedOobb\n"
+		"https://github.com/burninrubber0/Oobber\n"
+		"\nUsage: Oobber mode [data]\n"
+		"\nModes:\n"
+		"  h\tHelp - Print help.\n"
+		"  u\tUnpack - Convert a PackedOobb to a matrix.\n"
+		"  \tRequired argument: the PackedOobb data as hexadecimal.\n"
+		"  p\tPack - Convert a matrix to a PackedOobb. (unimplemented)\n"
+		"  \tRequired argument: the matrix data as hexadecimal.\n"
+		"\nExamples:\n"
+		"  Oobber u 4100F0BDCF52973287AD0B6FFF00007E\n");
+}
+
+void Oobber::unpack(const char* data)
+{
+	PackedOobb packedOobb = PackedOobb(data);
+	Matrix44 outputMatrix = packedOobb.toMatrix();
+	printMatrix(outputMatrix);
+}
+
+void Oobber::pack(const char* data)
+{
+	std::print("Packing is not currently supported.\n");
+}
+
+int Oobber::validateArgs(int argc, char* argv[])
+{
+	if (argc < 2)
 	{
-		std::string rArg = argData.substr(24 + i * 2, 2);
-		rByte = std::stoul(rArg, nullptr, 16);
-		if (rByte != 0)
-		{
-			rIndex = i;
-			break;
-		}
+		help();
+		return 6;
 	}
+	
+	if (argc >= 2 && std::strcmp(argv[1], "h") == 0)
+		return 0;
 
-	if (rByte == 0 || rIndex == index)
-		return 1.0f;
+	// Remove after packing support is implemented
+	if (std::strcmp(argv[1], "p") == 0)
+		return 0;
 
-	int32_t rBits = (rByte << 24) | (rByte << 16) | (rByte << 8) | rByte;
-	float r = static_cast<float>(rBits) / 2147483648.0f;
-
-	std::string wArg = argData.substr(30, 2);
-	uint8_t wByte = std::stoul(wArg, nullptr, 16);
-	int32_t wBits = (wByte << 24) | (wByte << 16) | (wByte << 8) | wByte;
-	float w = static_cast<float>(wBits) / 2147483648.0f;
-
-	float result = (std::pow(w, 2.0f) - std::pow(r, 2.0f)) / (std::pow(r, 2.0f) + std::pow(w, 2.0f));
-	return result;
-}
-
-float getPositionExponent(const std::string& argData)
-{
-	std::string positionExponentArg = argData.substr(0, 4);
-	uint16_t positionExponentBytes = std::stoul(positionExponentArg, nullptr, 16);
-	uint32_t positionExponentBits = positionExponentBytes << 16;
-	float positionExponent = std::bit_cast<float>(positionExponentBits);
-	return positionExponent;
-}
-
-float getPosition(const std::string& argData, size_t index, float exponent)
-{
-	std::string positionArg = argData.substr(4 + index * 4, 4);
-	uint16_t positionBytes = std::stoul(positionArg, nullptr, 16);
-	int32_t positionBits = (positionBytes << 16) | positionBytes;
-	float position = static_cast<float>(positionBits) / 2147483648 * exponent;
-	return position;
-}
-
-float getScaleExponent(const std::string& argData)
-{
-	std::string scaleExponentArg = argData.substr(16, 2);
-	uint8_t scaleExponentByte = std::stoul(scaleExponentArg, nullptr, 16);
-	uint32_t scaleExponentBits = scaleExponentByte << 23;
-	float scaleExponent = std::bit_cast<float>(scaleExponentBits);
-	return scaleExponent;
-}
-
-float getScale(const std::string& argData, size_t index, float exponent)
-{
-	std::string scaleArg = argData.substr(18 + index * 2, 2);
-	uint8_t scaleByte = std::stoul(scaleArg, nullptr, 16);
-	uint32_t scaleBits = (scaleByte << 16) | (scaleByte << 8) | scaleByte;
-	float scale = static_cast<float>(scaleBits) / 16777216.0f * exponent;
-	return scale;
-}
-
-float getScaleMultiplied(const std::string& argData, size_t index, float exponent)
-{
-	return getScale(argData, index, exponent) * getMultiplicand(argData, index);
-}
-
-float getRotation(const std::string& argData, size_t index, float scale, bool negate = false)
-{
-	std::string rArg = argData.substr(24 + index * 2, 2);
-	uint8_t rByte = std::stoul(rArg, nullptr, 16);
-	if (rByte == 0)
-		return 0.0f;
-	int32_t rBits = (rByte << 24) | (rByte << 16) | (rByte << 8) | rByte;
-	float r = static_cast<float>(rBits) / 2147483648.0f;
-
-	std::string wArg = argData.substr(30, 2);
-	uint8_t wByte = std::stoul(wArg, nullptr, 16);
-	int32_t wBits = (wByte << 24) | (wByte << 16) | (wByte << 8) | wByte;
-	float w = static_cast<float>(wBits) / 2147483648.0f;
-
-	float result = (2.0f * r * w * scale) / (std::pow(r, 2.0f) + std::pow(w, 2.0f));
-	return negate ? -result : result;
-}
-
-int checkArgs(int argc, char* argv[])
-{
-	if (argc != 2)
+	if (std::strcmp(argv[1], "u") != 0 && std::strcmp(argv[1], "p") != 0)
 	{
-		std::print("Must have a single data argument, e.g., 4100F0BDCF52973287AD0B6FFF00007E.\n");
-		return 1;
-	}
-
-	std::string argData = argv[1];
-	if (argData.length() != 32)
-	{
-		std::print("Invalid data argument: Must be exactly 16 bytes.\n");
+		std::print("Invalid mode specified.\n");
 		return 2;
 	}
-	if (argData.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
+
+	if (argc < 3)
 	{
-		std::print("Invalid data argument: Must be hexadecimal.\n");
+		std::print("Data argument required.\n\n");
+		help();
+		return 1;
+	}
+	else if (argc > 3)
+	{
+		std::print("Too many arguments supplied.\n\n");
+		help();
+		return 5;
+	}
+
+	if (std::strspn(argv[2], "0123456789abcdefABCDEF") != strlen(argv[2]))
+	{
+		std::print("Invalid data argument: Must be non-prefixed hexadecimal.\n");
 		return 3;
 	}
+	
+	if (std::strcmp(argv[1], "u") == 0)
+	{
+		if (std::strlen(argv[2]) != 32)
+		{
+			std::print("Invalid data argument: Must be 16 bytes.\n");
+			return 4;
+		}
+	}
+	// Uncomment after packing support is implemented
+	//else if (std::strcmp(argv[1], "p") == 0)
+	//{
+	//	if (std::strlen(argv[2]) != 128)
+	//	{
+	//		std::print("Invalid data argument: Must be 64 bytes.\n");
+	//		return 4;
+	//	}
+	//}
 
 	return 0;
 }
 
-int main(int argc, char* argv[])
+void Oobber::printMatrix(const Matrix44& matrix)
 {
-	int checkArgsResult = checkArgs(argc, argv);
-	if (checkArgsResult != 0)
-		return checkArgsResult;
-	std::string argData = argv[1];
-
-	float positionExponent = getPositionExponent(argData);
-	float position[3] = {
-		getPosition(argData, 0, positionExponent),
-		getPosition(argData, 1, positionExponent),
-		getPosition(argData, 2, positionExponent)
-	};
-	float scaleExponent = getScaleExponent(argData);
-	float scale[3] = {
-		getScale(argData, 0, scaleExponent),
-		getScale(argData, 1, scaleExponent),
-		getScale(argData, 2, scaleExponent)
-	};
-	float scaleMultiplied[3] = {
-		getScaleMultiplied(argData, 0, scaleExponent),
-		getScaleMultiplied(argData, 1, scaleExponent),
-		getScaleMultiplied(argData, 2, scaleExponent)
-	};
-	float rotation[6] = {
-		getRotation(argData, 0, scale[1]), // X*ScaleY (1,2)
-		getRotation(argData, 0, scale[2], true), // X*ScaleZ (2,1)
-		getRotation(argData, 1, scale[0], true), // Y*ScaleX (0,2)
-		getRotation(argData, 1, scale[2]), // Y*ScaleZ (2,0)
-		getRotation(argData, 2, scale[0]), // Z*ScaleX (0,1)
-		getRotation(argData, 2, scale[1], true), // Z*ScaleY (1,0)
-	};
-
 	std::print("{:08X}       {:08X}       {:08X}       {:08X}\n"
 		"{:08X}       {:08X}       {:08X}       {:08X}\n"
 		"{:08X}       {:08X}       {:08X}       {:08X}\n"
 		"{:08X}       {:08X}       {:08X}       {:08X}\n",
-		std::bit_cast<uint32_t>(scaleMultiplied[0]), std::bit_cast<uint32_t>(rotation[4]), std::bit_cast<uint32_t>(rotation[2]), 0,
-		std::bit_cast<uint32_t>(rotation[5]), std::bit_cast<uint32_t>(scaleMultiplied[1]), std::bit_cast<uint32_t>(rotation[0]), 0,
-		std::bit_cast<uint32_t>(rotation[3]), std::bit_cast<uint32_t>(rotation[1]), std::bit_cast<uint32_t>(scaleMultiplied[2]), 0,
-		std::bit_cast<uint32_t>(position[0]), std::bit_cast<uint32_t>(position[1]), std::bit_cast<uint32_t>(position[2]), 0x3F800000);
+		std::bit_cast<uint32_t>(matrix.xAxis[0]), std::bit_cast<uint32_t>(matrix.xAxis[1]), std::bit_cast<uint32_t>(matrix.xAxis[2]), std::bit_cast<uint32_t>(matrix.xAxis[3]),
+		std::bit_cast<uint32_t>(matrix.yAxis[0]), std::bit_cast<uint32_t>(matrix.yAxis[1]), std::bit_cast<uint32_t>(matrix.yAxis[2]), std::bit_cast<uint32_t>(matrix.yAxis[3]),
+		std::bit_cast<uint32_t>(matrix.zAxis[0]), std::bit_cast<uint32_t>(matrix.zAxis[1]), std::bit_cast<uint32_t>(matrix.zAxis[2]), std::bit_cast<uint32_t>(matrix.zAxis[3]),
+		std::bit_cast<uint32_t>(matrix.wAxis[0]), std::bit_cast<uint32_t>(matrix.wAxis[1]), std::bit_cast<uint32_t>(matrix.wAxis[2]), std::bit_cast<uint32_t>(matrix.wAxis[3]));
 	std::print("-----------------------------------------------------\n");
 	std::print("{:<14} {:<14} {:<14} {:<14}\n"
 		"{:<14} {:<14} {:<14} {:<14}\n"
 		"{:<14} {:<14} {:<14} {:<14}\n"
 		"{:<14} {:<14} {:<14} {:<14}\n",
-		scaleMultiplied[0], rotation[4], rotation[2], 0,
-		rotation[5], scaleMultiplied[1], rotation[0], 0,
-		rotation[3], rotation[1], scaleMultiplied[2], 0,
-		position[0], position[1], position[2], 1);
+		matrix.xAxis[0], matrix.xAxis[1], matrix.xAxis[2], matrix.xAxis[3],
+		matrix.yAxis[0], matrix.yAxis[1], matrix.yAxis[2], matrix.yAxis[3],
+		matrix.zAxis[0], matrix.zAxis[1], matrix.zAxis[2], matrix.zAxis[3],
+		matrix.wAxis[0], matrix.wAxis[1], matrix.wAxis[2], matrix.wAxis[3]);
+}
 
-	return 0;
+void Oobber::printPackedOobb(const PackedOobb& packedOobb)
+{
+	std::print("{:04X} "
+		"{:04X} {:04X} {:04X} "
+		"{:02X} "
+		"{:02X} {:02X} {:02X} "
+		"{:02X} {:02X} {:02X}\n",
+		packedOobb.positionExponent,
+		packedOobb.position[0], packedOobb.position[1], packedOobb.position[2],
+		packedOobb.scaleExponent,
+		packedOobb.scale[0], packedOobb.scale[1], packedOobb.scale[2],
+		packedOobb.rotation[0], packedOobb.rotation[1], packedOobb.rotation[2], packedOobb.rotation[3]);
 }

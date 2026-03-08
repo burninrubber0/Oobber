@@ -128,7 +128,14 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="main.cpp" />
     <ClCompile Include="Oobber.cpp" />
+    <ClCompile Include="PackedOobb.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Matrix44.h" />
+    <ClInclude Include="Oobber.h" />
+    <ClInclude Include="PackedOobb.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
