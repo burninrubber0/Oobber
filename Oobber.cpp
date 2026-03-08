@@ -21,6 +21,7 @@ void Oobber::help()
 {
 	std::print("Oobber - unpack and pack Criterion PackedOobb\n"
 		"https://github.com/burninrubber0/Oobber\n"
+		"\nUsage: Oobber mode [data]\n"
 		"\nModes:\n"
 		"  h\tHelp - Print help.\n"
 		"  u\tUnpack - Convert a PackedOobb to a matrix.\n"
@@ -45,6 +46,12 @@ void Oobber::pack(const char* data)
 
 int Oobber::validateArgs(int argc, char* argv[])
 {
+	if (argc < 2)
+	{
+		help();
+		return 6;
+	}
+	
 	if (argc >= 2 && std::strcmp(argv[1], "h") == 0)
 		return 0;
 
